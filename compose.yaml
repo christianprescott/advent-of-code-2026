@@ -1,0 +1,7 @@
+services:
+  aoc:
+    image: denoland/deno:latest
+    entrypoint: ["deno", "run", "--allow-all", "--no-lock"]
+    working_dir: /aoc
+    volumes:
+      - .:/aoc
