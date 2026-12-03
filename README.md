@@ -9,7 +9,7 @@ docker compose run --rm aoc day1.ts
 ```
 
 <!--- advent_readme_stars table --->
-## 2026 Results
+### 2026 Results
 
 | Day | Part 1 | Part 2 |
 | :---: | :---: | :---: |
