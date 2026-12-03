@@ -1,7 +1,9 @@
 import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 
-const isSquare = (grid: string[][], startY: number, startX: number): number => {
+type Forest = ('#' | '.')[][]
+
+const isSquare = (grid: Forest, startY: number, startX: number): number => {
   if (grid[startY][startX] !== '#') return 0 // Can't be a square if the current point isn't a tree
 
   let squares = 0
@@ -22,7 +24,7 @@ const isSquare = (grid: string[][], startY: number, startX: number): number => {
 }
 
 const countSquares = (forest: string): number => {
-  const grid = forest.split('\n').map((line) => ([...line.trim()]))
+  const grid: Forest = forest.split('\n').map((line) => ([...line.trim()].map(c => c === '#' ? '#' : '.')))
   let squares = 0
   // For each point on the grid...
   for (let y = 0; y < grid.length - 1; y++) {
