@@ -3,20 +3,38 @@ import { readFileSync } from 'node:fs'
 
 type Forest = ('#' | '.')[][]
 
-const isSquare = (grid: Forest, startY: number, startX: number): number => {
+// It's fortunate that I passed in the whole grid, since part two involves checking beyond the square bounds.
+const countSquaresFrom = (grid: Forest, startY: number, startX: number): number => {
   if (grid[startY][startX] !== '#') return 0 // Can't be a square if the current point isn't a tree
 
   let squares = 0
-  const startLine = grid[startY]
-  // Trees are placed in _squares_ so their sides must be even. For each integer square side length...
-  for (let size = 1; (startY + size) < grid.length && (startX + size) < (grid[startY].length); size++) {
-    const y = startY + size
-    const x = startX + size
-    const line = grid[y]
-    // If this row starts with a tree and has a tree in both right corners...
-    if (line[startX] === '#' && startLine[x] === '#' && line[x] === '#') {
-      // count the square
-      squares += 1
+
+  // Check for squares cornered at this point, including rotated ones.
+  // "Rotation" is a pair of (x,y) offset, checking each possible grid offset
+  // for three matching corners. Not technically rotation in the geometric sense
+  for (let sizeX = 1; (startY + sizeX) < grid.length && (startX + sizeX) < (grid[startY].length); sizeX++) {
+    // TODO: I'm not sure about these bounds... iteration can probably end earlier for certain cases. But guards are in place.
+    for (let sizeY = 0; (startY + sizeY) < grid.length; sizeY++) {
+      const corners = [
+        // top right
+        {x: startX + sizeX, y: startY + sizeY },
+        // bottom left
+        {x: startX - sizeY, y: startY + sizeX },
+        // bottom right
+        {x: startX + sizeX - sizeY, y: startY + sizeX + sizeY },
+      ]
+      if (
+        corners.every(({ y, x }) => {
+          return y >= 0
+            && y < grid.length
+            && x >= 0
+            && x < grid[y].length
+            && grid[y][x] === '#'
+        })
+      ) {
+        // count the square
+        squares += 1
+      }
     }
   }
 
@@ -31,13 +49,14 @@ const countSquares = (forest: string): number => {
     const line = grid[y]
     for (let x = 0; x < line.length - 1; x++) {
       // Count squares in the resulting subgrid
-      squares += isSquare(grid, y, x)
+      squares += countSquaresFrom(grid, y, x)
     }
   }
 
   return squares
 }
 
+// Part one
 assert.equal(
   countSquares(
     `#...#
@@ -68,6 +87,77 @@ assert.equal(
   ),
   1
 )
+// ...
+// Removed some part one tests because they weren't compatible with the rotation change.
+// ...
+
+// Part two
+assert.equal(
+  countSquares(
+    `#...#
+    .....
+    .....
+    .....
+    #...#`
+  ),
+  1
+)
+assert.equal(
+  countSquares(
+    `.#...
+    ....#
+    .....
+    #....
+    ...#.`
+  ),
+  1
+)
+assert.equal(
+  countSquares(
+    `..#..
+    .....
+    #...#
+    .....
+    ..#..`
+  ),
+  1
+)
+assert.equal(
+  countSquares(
+    `....#..
+    .......
+    #......
+    .......
+    ......#
+    .......
+    ..#....`
+  ),
+  1
+)
+assert.equal(
+  countSquares(
+    `#..#..#
+    .......
+    .......
+    #..#..#
+    .......
+    .......
+    #..#..#`
+  ),
+  6
+)
+assert.equal(
+  countSquares(
+    `..#....
+    ....#..
+    .#....#
+    ...#...
+    #....#.
+    ..#....
+    ....#..`
+  ),
+  6
+)
 assert.equal(
   countSquares(
     `#.###
@@ -76,70 +166,20 @@ assert.equal(
     .#.#.
     .##.#`
   ),
-  1
-)
-assert.equal(
-  countSquares(
-    `#..#
-    .##.
-    .##.
-    #..#`
-  ),
-  2
-)
-assert.equal(
-  countSquares(
-    `#...#
-    .....
-    ..#.#
-    .....
-    #.#.#`
-  ),
-  2
-)
-assert.equal(
-  countSquares(
-    `#...#..
-    .......
-    ..#...#
-    .......
-    #...#..
-    .......
-    ..#...#`
-  ),
-  2
-)
-assert.equal(
-  countSquares(
-    `.##..
-    .##.#
-    .....
-    #.##.
-    ..##.`
-  ),
-  2
-)
-assert.equal(
-  countSquares(
-    `#.#.#
-    .....
-    #.#.#
-    .....
-    #.#.#`
-  ),
   5
 )
 assert.equal(
   countSquares(
-    `#####
-    #####
-    #####
-    #####
-    #####`
+    `#######
+    #######
+    #######
+    #######
+    #######
+    #######
+    #######`
   ),
-  30
+  196
 )
 
 const input: string = readFileSync("day3_input.txt", "utf8")
-assert.equal(countSquares(input), 283)
 console.log(countSquares(input))
