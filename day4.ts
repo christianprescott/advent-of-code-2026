@@ -24,6 +24,7 @@ const instructions = (input: string): string => {
   return ''
 }
 
+// Part one
 assert.equal(instructions('rgbrgbrgbr'), 'rgb')
 assert.equal(instructions('?rv'), 'vr')
 // assert.equal(instructions('o??v???y'), 'ovyvo')
@@ -32,6 +33,9 @@ assert.equal(instructions('o??v???y'), 'oryvr')
 assert.equal(instructions('??bg?v??'), 'rvbg')
 assert.equal(instructions('??b?????'), 'b')
 assert.equal(instructions('???').length, 1)
+// Part two
+assert.equal(instructions('rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r'), 'rrovbrgogryyrvro')
 
 const input: string = readFileSync("day4_input.txt", "utf8")
 console.log(input.split('\n').map(line => instructions(line)).reduce((acc, inst) => acc + inst.length, 0))
+console.log(instructions(input.split('\n').join('')).length)
