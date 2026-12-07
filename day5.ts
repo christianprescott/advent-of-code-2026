@@ -59,15 +59,16 @@ const pressButton = (acc: number, button: string): number => {
   }
 }
 
-const buttonPossibilities = (buttons: string[], depth: number): string[][] => {
-  if (depth < 1) return []
-
-  return buttons.flatMap((button) => {
-    return [
-      [button],
-      ...buttonPossibilities(buttons, depth - 1).map((sequence) => [button, ...sequence])
-    ]
-  })
+const iterateButtons = (lastSequences: Record<number, string[]>, buttons: string[]): Record<number, string[]> => {
+  return Object.entries(lastSequences).reduce<Record<number, string[]>>((acc, [result, lastSequence]) => {
+    buttons.forEach((button) => {
+      const sequence = [...lastSequence, button]
+      const result = sequence.reduce(pressButton, 0)
+      if (isNaN(result)) throw `Buttons ${sequence.join()} produced NaN`
+      acc[result] = acc[result] ?? sequence
+    })
+    return acc
+  }, {})
 }
 
 const everyNumber = (buttonsInput: string) => {
@@ -75,47 +76,36 @@ const everyNumber = (buttonsInput: string) => {
   const buttons = buttonsInput.split(' ')
 
   // Compute every possible combination of buttons
-  const possibilities = buttonPossibilities(buttons, 3)
-  return possibilities.reduce<Record<number, string>>((acc, buttons: string[]) => {
-    const result = buttons.reduce(pressButton, 0)
-    if (isNaN(result)) throw `Buttons ${buttons.join()} produced NaN`
-    acc[result] = (acc[result] ?? buttons.join(''))
-    return acc
-  }, {})
+  // Okay, this brute force approach def falls apart in part two. Not sure what to do next.
+  // - combine known button combos?
+  // - Knowing which buttons make the value go up or down? and attempt to target specific numbers?
+  // - press buttons as we build the possibilities? Stopping when it exceeds four digits? or when it matches an existing number, since that could be acheived by another combo. Maybe still needs a recursion depth to avoid loops? but that should be fixed by number check
+  //   ^ try this one
+  const iterations: Record<string, string[]>[] = [{ "0": [] }]
+  while (Object.keys(iterations[iterations.length - 1]).length > 0) {
+    const nextSequences = iterateButtons(iterations[iterations.length - 1], buttons)
+    // Filter for sequences that produced a new result and don't overflow the display
+    const newSequences = Object.entries(nextSequences).filter(([result, sequence]) => {
+        if (parseInt(result) > 9999) {
+          // This sequence exceeds the microwave's display and has no effect over pevious button.
+          return false
+        }  else if (iterations.find(i => i[result])) {
+          // There is already a button combo for this number. No need to pursue this sequence further
+          return false
+        } else {
+          return true
+        }
+      })
+    iterations.push(Object.fromEntries(newSequences))
+  }
+
+  return iterations.reduce(Object.assign, {})
 }
 
 assert.deepEqual(
-  buttonPossibilities(['[9]', '[*9]', '[/2]', '[1->9]', '[oct]', '[bksp]'], 1),
-  [['[9]'], ['[*9]'], ['[/2]'], ['[1->9]'], ['[oct]'], ['[bksp]']]
+  Object.keys(everyNumber('[9] [*9] [/2] [1->9] [oct] [bksp]')).reduce((acc, n) => acc + parseInt(n), 0),
+  35332647
 )
-assert.deepEqual(
-  buttonPossibilities(['[9]', '[*9]', '[/2]', '[1->9]', '[oct]', '[bksp]'], 2).slice(0, 7),
-  [['[9]'], ['[9]', '[9]'], ['[9]', '[*9]'], ['[9]', '[/2]'], ['[9]', '[1->9]'], ['[9]', '[oct]'], ['[9]', '[bksp]']]
-)
-assert.deepEqual(Object.keys(everyNumber('[9] [*9] [/2] [1->9] [oct] [bksp]')), Object.keys({
-  0: '(no buttons pushed)',
-  1: '[9][oct][bksp]',
-  2: '[9][/2][/2]',
-  4: '[9][/2]',
-  5: '[9][oct][/2]',
-  8: '[9][*9][bksp]',
-  9: '[9]',
-  11: '[9][oct]',
-  13: '[9][oct][oct]',
-  36: '[9][/2][*9]',
-  40: '[9][*9][/2]',
-  49: '[9][9][/2]',
-  81: '[9][*9]',
-  89: '[9][*9][1->9]',
-  99: '[9][9]',
-  119: '[9][oct][9]',
-  121: '[9][*9][oct]',
-  143: '[9][9][oct]',
-  729: '[9][*9][*9]',
-  819: '[9][*9][9]',
-  891: '[9][9][*9]',
-  999: '[9][9][9]',
-}))
 
 const input = '[*9] [bksp] [oct] [/2] [9] [0->1] [*7] [5] [1->9]'
 console.log(Object.keys(everyNumber(input)).reduce((acc, n) => acc + parseInt(n), 0))
