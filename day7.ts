@@ -54,48 +54,115 @@ const parseInstruction = (instruction: string): Instruction => {
   }
 }
 
+const resolveRelative = (abs: AbsoluteInstruction, rel: RelativeInstruction): AbsoluteInstruction => {
+  return {
+    type: 'absolute',
+    location: rel.location,
+    x: abs.x + rel.deltaX,
+    y: abs.y + rel.deltaY,
+  }
+}
+
+const resolveRelativeReverse = (abs: AbsoluteInstruction, rel: RelativeInstruction): AbsoluteInstruction => {
+  return {
+    type: 'absolute',
+    location: rel.source,
+    x: abs.x - rel.deltaX,
+    y: abs.y - rel.deltaY,
+  }
+}
+
+const resolveBetween = (btw: BetweenInstruction, a: AbsoluteInstruction, b: AbsoluteInstruction): AbsoluteInstruction => {
+  return {
+    type: 'absolute',
+    location: btw.location,
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+  }
+}
+
+const resolveBetweenReverse = (btw: BetweenInstruction, mid: AbsoluteInstruction, other: AbsoluteInstruction): AbsoluteInstruction => {
+  let missingLocation
+  if (other.location === btw.sourceA) {
+    missingLocation = btw.sourceB
+  } else {
+    missingLocation = btw.sourceA
+  }
+  return {
+    type: 'absolute',
+    location: missingLocation,
+    x: (mid.x - other.x) * 2 + other.x,
+    y: (mid.y - other.y) * 2 + other.y,
+  }
+}
+
 const absoluteLocationOf = (target: string, instructions: Record<string, Instruction>): AbsoluteInstruction => {
   const t = instructions[target]
-  console.log(target, t)
 
   if (t.type === 'absolute') {
     return t
   } else if (t.type === 'relative') {
     const source = absoluteLocationOf(t.source, instructions)
-    return {
-      type: 'absolute',
-      location: t.location,
-      x: source.x + t.deltaX,
-      y: source.y + t.deltaY,
-    }
+    return resolveRelative(source, t)
   } else if (t.type === 'between') {
     const a = absoluteLocationOf(t.sourceA, instructions)
     const b = absoluteLocationOf(t.sourceB, instructions)
-    return {
-      type: 'absolute',
-      location: t.location,
-      x: (a.x + b.x) / 2,
-      y: (a.y + b.y) / 2,
-    }
+    return resolveBetween(t, a, b)
   } else {
     throw `Instruction ${JSON.stringify(t)} can't be resolved.`
   }
 }
 
 const findShovel = (input: string) => {
+  return findTarget('SHOVEL', input)
+}
+
+const findTarget = (target: string, input: string) => {
   const instructions = input
     .split('\n')
     .map(l => l.trim())
-    .filter(l => l.length > 0)
+    .filter(l => l.length > 0) // omit empty lines
     .map(parseInstruction)
-    .reduce<Record<string, Instruction>>((acc, instruction) => {
-      // This assertion works, but the "red herring" instructions cause it to throw unnecessarily.
-      // if (acc[instruction.location]) throw `Duplicate instructions for ${instruction.location}`
-      acc[instruction.location] = instruction
-      return acc
-    }, {})
 
-  const { x, y } = absoluteLocationOf('SHOVEL', instructions)
+  // TODO: part two
+  // I attempted to work backwards from the "is at" instructions, stepping
+  // through related ones to resolve as many AbsoluteInstructions as possible.
+  // Obviously this is naive but it also didn't work. This needs something
+  // closer to a solver to keep symbolic relationships but I don't want to build
+  // one myself.
+  const absoluteInstructions: Record<string, AbsoluteInstruction> = {}
+  let unresolvedInstructions = instructions
+  while (unresolvedInstructions.length > 0) {
+    const [resolvedInstructions, unInstructions] = unresolvedInstructions.reduce<[AbsoluteInstruction[], Instruction[]]>(([resolved, unresolved], i) => {
+      if (i.type === 'absolute') {
+        resolved.push(i)
+      } else if (i.type === 'relative' && absoluteInstructions[i.source]) {
+        const source = absoluteInstructions[i.source]
+        resolved.push(resolveRelative(source, i))
+      } else if (i.type === 'relative' && absoluteInstructions[i.location]) {
+        const location = absoluteInstructions[i.location]
+        resolved.push(resolveRelativeReverse(location, i))
+      } else if (i.type === 'between' && absoluteInstructions[i.sourceA] && absoluteInstructions[i.sourceB]) {
+        resolved.push(resolveBetween(i, absoluteInstructions[i.sourceA], absoluteInstructions[i.sourceB]))
+      } else if (i.type === 'between' && absoluteInstructions[i.location] && absoluteInstructions[i.sourceB]) {
+        resolved.push(resolveBetweenReverse(i, absoluteInstructions[i.location], absoluteInstructions[i.sourceB]))
+      } else if (i.type === 'between' && absoluteInstructions[i.location] && absoluteInstructions[i.sourceA]) {
+        resolved.push(resolveBetweenReverse(i, absoluteInstructions[i.location], absoluteInstructions[i.sourceA]))
+      } else {
+        unresolved.push(i)
+      }
+      return [resolved, unresolved]
+    }, [[], []])
+
+    Object.assign(absoluteInstructions, Object.fromEntries(resolvedInstructions.map(i => [i.location, i])))
+    unresolvedInstructions = unInstructions
+    if (resolvedInstructions.length === 0) {
+      // throw `Unable to resolve ${unresolvedInstructions.length} instructions`
+      break
+    }
+  }
+
+  const { x, y } = absoluteLocationOf(target, absoluteInstructions)
   return [x, y].join(',')
 }
 
@@ -116,3 +183,4 @@ assert.equal(
 import { readFileSync } from 'node:fs'
 const input: string = readFileSync("day7_input.txt", "utf8")
 console.log(findShovel(input))
+console.log(findTarget('X', input))
