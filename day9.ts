@@ -1,4 +1,5 @@
 import assert from 'node:assert'
+import { readFileSync } from 'node:fs'
 
 abstract class Trace {
   abstract value: string
@@ -6,10 +7,15 @@ abstract class Trace {
   abstract connections: Record<string, boolean>
 
   fits(up: Trace, down: Trace, left: Trace, right: Trace) {
-    return (!this.connections.up || (this.connections.up && up.connections.down))
-    && (!this.connections.down || (this.connections.down && down.connections.up))
-    && (!this.connections.left || (this.connections.left && left.connections.right))
-    && (!this.connections.right || (this.connections.right && right.connections.left))
+    const connects = (direction: string, neighbor: Trace, opposite: string) => {
+      return neighbor instanceof EmptyTrace ||
+        Boolean(this.connections[direction]) === Boolean(neighbor.connections[opposite])
+    }
+
+    return connects('up', up, 'down')
+    && connects('down', down, 'up')
+    && connects('left', left, 'right')
+    && connects('right', right, 'left')
   }
 
   toString() {
@@ -145,7 +151,6 @@ const deduceTraces = (mainboard: Mainboard): Mainboard => {
       const validTraces = [VTrace, HTrace, NWTrace, NETrace, SETrace, SWTrace]
         .map(type => new type())
         .filter((trace) => trace.fits(up, down, left, right))
-      console.log(rowIndex, colIndex, validTraces)
 
       if (validTraces.length === 1) return validTraces[0]
       return col
@@ -160,7 +165,6 @@ const deduceAllTraces = (input: string): Mainboard => {
   while (next.toString() !== prev.toString()) {
     prev = next
     next = deduceTraces(prev)
-    console.log(next.toString())
   }
   return next
 }
@@ -221,39 +225,28 @@ L..7..
 F.....
 L-J#LJ`.split('\n')
 )
-// assert.equal(deduceAllTraces(
-//   `...#..
-//   ......
-//   F...F.
-//   L..7..
-//   ......
-//   ...#..`
-// ), `F-7#F7
-// L.....
-// F..JF.
-// L..7..
-// F.....
-// L-J#LJ`
-// )
-// assert.equal(deduceAllTraces(
-//   `..........
-//   .|.F..|...
-//   ..|....-..
-//   ...L.F-..J
-//   L...#...-.
-//   .....-...|
-//   ..7#L..|..
-//   |.........
-//   ..||..-.-.
-//   ..........`
-// ), `F7F-.....7
-//   |||F..|L..
-//   ..||FJL-..
-//   ...LJF-..J
-//   L..7#L..-7
-//   F..JF-.F7|
-//   |F7#L..|||
-//   |||F...JLJ
-//   ||||..---7
-//   LJLJL----J`
-// )
+assert.deepEqual(deduceAllTraces(
+  `..........
+  .|.F..|...
+  ..|....-..
+  ...L.F-..J
+  L...#...-.
+  .....-...|
+  ..7#L..|..
+  |.........
+  ..||..-.-.
+  ..........`
+).toString().split('\n'), `F7F-.....7
+|||F..|L..
+..||FJL-..
+...LJF-..J
+L..7#L..-7
+F..JF-.F7|
+|F7#L..|||
+|||F...JLJ
+||||..---7
+LJLJL----J`.split('\n')
+)
+
+const input: string = readFileSync("day9_input.txt", "utf8")
+console.log(printTime(deduceAllTraces(input).toString()))
